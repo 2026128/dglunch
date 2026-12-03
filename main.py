@@ -11,19 +11,84 @@ st.set_page_config(
 )
 
 # ---------------------------------
-# 2. 앱 제목
+# 2. 따뜻한 급식실 배경 디자인
+# ---------------------------------
+st.markdown("""
+<style>
+/* 전체 배경을 따뜻한 크림색으로 설정 */
+.stApp {
+    background: linear-gradient(
+        135deg,
+        #FFF8ED 0%,
+        #FFF1E3 50%,
+        #FCE8D8 100%
+    );
+}
+
+/* 본문 너비와 여백 */
+.block-container {
+    max-width: 900px;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+}
+
+/* 제목 색상 */
+h1, h2, h3 {
+    color: #80543C !important;
+}
+
+/* 일반 글씨 색상 */
+.stMarkdown p {
+    color: #654B3B;
+}
+
+/* 버튼 디자인 */
+.stButton button {
+    border-radius: 14px;
+    border: 1px solid #E8D1BD;
+    background-color: #FFFCF7;
+    color: #80543C;
+    font-weight: bold;
+    transition: 0.2s;
+}
+
+/* 버튼에 마우스를 올렸을 때 */
+.stButton button:hover {
+    border-color: #D69A72;
+    background-color: #FFF0E2;
+    color: #A45D3C;
+}
+
+/* 구분선 */
+hr {
+    border-color: #EBD9C8;
+}
+
+/* 안내 상자 */
+[data-testid="stAlert"] {
+    border-radius: 14px;
+}
+</style>
+""", unsafe_allow_html=True)
+
+# ---------------------------------
+# 3. 앱 제목
 # ---------------------------------
 st.title("💗 두근두근 급식실")
-st.subheader("12월 3일(목) 점심 메뉴")
-st.write("오늘 가장 좋아하는 메뉴에 마음껏 하트를 보내 주세요!")
-st.caption("❤️ 하트 추가 | ↩️ 하트 취소")
+st.subheader("🍚 12월 3일(목) 점심 메뉴")
+
+st.markdown(
+    "오늘의 급식 메뉴를 평가해 주세요! 🧡"
+)
+st.caption(
+    "❤️ 좋아요는 +1점 | 👎 싫어요는 -1점 | ↩️ 취소는 각각 따로 가능해요."
+)
 
 st.divider()
 
 # ---------------------------------
-# 3. 급식 메뉴와 사진 주소
+# 4. 메뉴와 음식 사진 주소
 # ---------------------------------
-# 메뉴 이름과 해당 메뉴의 사진 주소를 저장합니다.
 menu_images = {
     "친환경잡곡밥": "https://greatsong.github.io/screens/meal/d/c53d23e437.webp",
     "꿀호떡": "https://greatsong.github.io/screens/meal/d/59b516dc57.webp",
@@ -34,61 +99,79 @@ menu_images = {
     "배추김치": "https://greatsong.github.io/screens/meal/d/5c64fa15e3.webp"
 }
 
-# 메뉴 순서는 이 목록에 적힌 순서로 고정됩니다.
+# 메뉴 순서는 처음 정한 그대로 유지합니다.
 menus = list(menu_images.keys())
 
 # ---------------------------------
-# 4. 하트 개수 초기화
+# 5. 투표 데이터 초기화
 # ---------------------------------
-# 처음 접속했을 때 모든 메뉴의 하트를 0으로 설정합니다.
-if "hearts" not in st.session_state:
-    st.session_state.hearts = {
+# 이전 버전의 하트 수가 있다면 좋아요로 가져옵니다.
+if "likes" not in st.session_state:
+    if "hearts" in st.session_state:
+        st.session_state.likes = st.session_state.hearts.copy()
+    else:
+        st.session_state.likes = {
+            menu: 0 for menu in menus
+        }
+
+# 싫어요 개수를 저장합니다.
+if "dislikes" not in st.session_state:
+    st.session_state.dislikes = {
         menu: 0 for menu in menus
     }
 
 # ---------------------------------
-# 5. 인기 순위 계산
+# 6. 순점수 계산
 # ---------------------------------
-# 하트가 많은 메뉴부터 순위를 계산합니다.
-# 메뉴가 화면에 표시되는 순서는 변경하지 않습니다.
+# 순점수 = 좋아요 - 싫어요
+scores = {
+    menu: (
+        st.session_state.likes[menu]
+        - st.session_state.dislikes[menu]
+    )
+    for menu in menus
+}
+
+# 순점수가 높은 순서로 순위를 계산합니다.
+# 점수가 같으면 기존 메뉴 순서를 유지합니다.
 ranking = sorted(
     menus,
-    key=lambda menu: -st.session_state.hearts[menu]
+    key=lambda menu: -scores[menu]
 )
 
-# 메뉴별 순위를 저장합니다.
+# 메뉴별 순위 저장
 rank_numbers = {}
 
 for index, menu in enumerate(ranking):
-    if st.session_state.hearts[menu] > 0:
-        rank_numbers[menu] = index + 1
+    rank_numbers[menu] = index + 1
 
 # ---------------------------------
-# 6. 급식 메뉴와 사진 표시
+# 7. 급식 메뉴 표시
 # ---------------------------------
 st.subheader("🍽️ 오늘의 점심 메뉴")
 
-# 원래 메뉴 순서대로 화면에 표시합니다.
 for menu in menus:
 
-    # 사진, 메뉴 이름, 하트 버튼, 취소 버튼을 배치합니다.
-    col1, col2, col3, col4 = st.columns(
-        [1.2, 3.2, 1.2, 1.2],
-        vertical_alignment="center"
-    )
+    # 메뉴 사진과 이름을 표시합니다.
+    with st.container(border=True):
 
-    # 메뉴 사진
-    with col1:
-        st.image(
-            menu_images[menu],
-            width=90
+        col1, col2 = st.columns(
+            [1.2, 3.8],
+            vertical_alignment="center"
         )
 
-    # 메뉴 이름과 인기 순위
-    with col2:
+        # 음식 사진
+        with col1:
+            st.image(
+                menu_images[menu],
+                width=100
+            )
 
-        if menu in rank_numbers:
+        # 메뉴 이름과 순위
+        with col2:
+
             rank = rank_numbers[menu]
+            score = scores[menu]
 
             if rank == 1:
                 rank_text = "🥇 1등"
@@ -99,80 +182,138 @@ for menu in menus:
             else:
                 rank_text = f"{rank}등"
 
-            st.markdown(f"**{menu}**")
-            st.caption(rank_text)
+            st.markdown(f"### {menu}")
+            st.markdown(f"**{rank_text}**")
 
-        else:
-            st.markdown(f"**{menu}**")
+            if score > 0:
+                st.success(f"순점수 +{score}점")
+            elif score < 0:
+                st.error(f"순점수 {score}점")
+            else:
+                st.info("순점수 0점")
 
-    # 하트 추가 버튼
-    with col3:
-        if st.button(
-            f"❤️ {st.session_state.hearts[menu]}",
-            key=f"add_{menu}",
-            use_container_width=True
-        ):
-            st.session_state.hearts[menu] += 1
-            st.rerun()
+        # 좋아요와 싫어요 투표 버튼
+        st.write("")
 
-    # 하트 취소 버튼
-    with col4:
-        if st.button(
-            "↩️ 취소",
-            key=f"cancel_{menu}",
-            disabled=st.session_state.hearts[menu] == 0,
-            use_container_width=True
-        ):
-            st.session_state.hearts[menu] -= 1
-            st.rerun()
+        col1, col2, col3, col4 = st.columns(
+            [1.5, 0.8, 1.5, 0.8]
+        )
 
-    st.divider()
+        # 좋아요 버튼
+        with col1:
+            if st.button(
+                f"❤️ 좋아요 {st.session_state.likes[menu]}",
+                key=f"like_{menu}",
+                use_container_width=True
+            ):
+                st.session_state.likes[menu] += 1
+                st.rerun()
+
+        # 좋아요 취소 버튼
+        with col2:
+            if st.button(
+                "↩️",
+                key=f"cancel_like_{menu}",
+                disabled=st.session_state.likes[menu] == 0,
+                help="좋아요 1개 취소",
+                use_container_width=True
+            ):
+                st.session_state.likes[menu] -= 1
+                st.rerun()
+
+        # 싫어요 버튼
+        with col3:
+            if st.button(
+                f"👎 싫어요 {st.session_state.dislikes[menu]}",
+                key=f"dislike_{menu}",
+                use_container_width=True
+            ):
+                st.session_state.dislikes[menu] += 1
+                st.rerun()
+
+        # 싫어요 취소 버튼
+        with col4:
+            if st.button(
+                "↩️",
+                key=f"cancel_dislike_{menu}",
+                disabled=st.session_state.dislikes[menu] == 0,
+                help="싫어요 1개 취소",
+                use_container_width=True
+            ):
+                st.session_state.dislikes[menu] -= 1
+                st.rerun()
 
 # ---------------------------------
-# 7. 실시간 인기 메뉴 TOP 3
+# 8. 실시간 인기 메뉴 TOP 3
 # ---------------------------------
+st.divider()
 st.subheader("🏆 실시간 인기 메뉴 TOP 3")
 
-# 하트가 1개 이상인 메뉴만 표시합니다.
-voted_menus = [
-    menu for menu in ranking
-    if st.session_state.hearts[menu] > 0
-]
+# 순점수가 높은 메뉴부터 보여 줍니다.
+top_menus = ranking[:3]
 
-if voted_menus:
+for index, menu in enumerate(top_menus):
 
-    for index, menu in enumerate(voted_menus[:3]):
+    like_count = st.session_state.likes[menu]
+    dislike_count = st.session_state.dislikes[menu]
+    score = scores[menu]
 
-        count = st.session_state.hearts[menu]
+    if index == 0:
+        st.success(
+            f"🥇 1등 {menu} | 순점수 {score:+d}점"
+        )
+    elif index == 1:
+        st.info(
+            f"🥈 2등 {menu} | 순점수 {score:+d}점"
+        )
+    else:
+        st.write(
+            f"🥉 3등 {menu} | 순점수 {score:+d}점"
+        )
 
-        if index == 0:
-            st.success(f"🥇 1등 {menu} ❤️ {count}개")
-
-        elif index == 1:
-            st.info(f"🥈 2등 {menu} ❤️ {count}개")
-
-        else:
-            st.write(f"🥉 3등 {menu} ❤️ {count}개")
-
-else:
-    st.info("아직 하트가 없어요! 첫 번째 하트를 보내 주세요 💗")
-
+# ---------------------------------
+# 9. 전체 투표 결과
+# ---------------------------------
 st.divider()
-
-# ---------------------------------
-# 8. 전체 하트 현황
-# ---------------------------------
-st.subheader("📊 전체 하트 현황")
+st.subheader("📊 전체 투표 현황")
 
 for menu in menus:
+
+    like_count = st.session_state.likes[menu]
+    dislike_count = st.session_state.dislikes[menu]
+    score = scores[menu]
+
+    st.markdown(f"**🍽️ {menu}**")
     st.write(
-        f"❤️ {menu}: {st.session_state.hearts[menu]}개"
+        f"❤️ 좋아요 {like_count}개"
+        f"　👎 싫어요 {dislike_count}개"
+        f"　📊 순점수 {score:+d}점"
     )
 
 # ---------------------------------
-# 9. 마무리 안내
+# 10. 마무리 안내
 # ---------------------------------
 st.divider()
-st.caption("💗 메뉴 위치는 그대로! 인기 순위만 실시간으로 변경됩니다.")
-st.caption("❤️ 하트는 여러 번 누를 수 있고 취소 버튼으로 줄일 수 있어요.")
 
+st.markdown(
+    """
+    <div style="
+        background-color: #FFF0E2;
+        padding: 20px;
+        border-radius: 15px;
+        text-align: center;
+        border: 1px solid #EBD3BE;
+    ">
+        <h3 style="color: #9A6545;">
+            💗 두근두근 급식실 💗
+        </h3>
+        <p style="color: #80543C;">
+            여러분의 솔직한 투표로 오늘의 인기 메뉴를 뽑아 주세요!
+        </p>
+        <p style="color: #A4775C;">
+            ❤️ 좋아요 - 👎 싫어요 = 오늘의 순점수
+        </p>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
